@@ -1,0 +1,69 @@
+import express from 'express'
+import cors from 'cors'
+import { rateLimit } from 'express-rate-limit'
+import dotenv from 'dotenv'
+import { resolve, dirname } from 'path'
+import { fileURLToPath } from 'url'
+import { generateBlueprint } from './routes/blueprint.js'
+
+// Always load .env from the project root regardless of where node is invoked from
+const __dirname = dirname(fileURLToPath(import.meta.url))
+dotenv.config({ path: resolve(__dirname, '../.env') })
+
+const app = express()
+const PORT = process.env.PORT || 3001
+
+// Middleware
+app.use(express.json({ limit: '10mb' }))
+app.use(express.urlencoded({ extended: true }))
+
+// CORS configuration
+app.use(cors({
+  origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+  methods: ['GET', 'POST', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  credentials: true,
+}))
+
+// Rate limiting to protect the Orchestrate API
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests. Please wait a few minutes before trying again.' },
+})
+
+app.use('/api', limiter)
+
+// Health check
+app.get('/api/health', (req, res) => {
+  res.json({
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+    version: '1.0.0',
+    service: 'StartUp Mentor Backend',
+  })
+})
+
+// Blueprint generation route
+app.post('/api/generate-blueprint', generateBlueprint)
+
+// 404 handler
+app.use((req, res) => {
+  res.status(404).json({ error: 'Route not found' })
+})
+
+// Global error handler
+app.use((err, req, res, _next) => {
+  console.error('[Server Error]', err.message)
+  res.status(err.status || 500).json({
+    error: err.message || 'Internal server error',
+    ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
+  })
+})
+
+app.listen(PORT, () => {
+  console.log(`\n🚀 StartUp Mentor — Backend running on http://localhost:${PORT}`)
+  console.log(`   Health check: http://localhost:${PORT}/api/health\n`)
+})
