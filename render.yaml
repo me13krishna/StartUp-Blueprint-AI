@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: startup-blueprint-ai
+    runtime: node
+    region: oregon
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: WATSONX_API_KEY
+        sync: false
+      - key: WATSONX_PROJECT_ID
+        sync: false
+      - key: WATSONX_REGION
+        value: us-south
+      - key: WATSONX_MODEL_ID
+        value: meta-llama/llama-3-70b-instruct
+      - key: IBM_IAM_URL
+        value: https://iam.cloud.ibm.com/identity/token
